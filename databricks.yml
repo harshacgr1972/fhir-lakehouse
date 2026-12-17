@@ -1,0 +1,57 @@
+bundle:
+  name: fhir-lakehouse
+resources:
+  jobs:
+    fhir:
+      name: FHIR R4 daily
+      max_concurrent_runs: 1
+      schedule:
+        quartz_cron_expression: 0 0 3 * * ?
+        timezone_id: UTC
+        pause_status: PAUSED
+      parameters:
+      - name: catalog
+        default: workspace
+      - name: db
+        default: fhir_lab
+      - name: mode
+        default: api
+      - name: end_date
+        default: '{{job.start_time.iso_date}}'
+      tasks:
+      - task_key: Patient
+        notebook_task:
+          notebook_path: ./pipeline.py
+          base_parameters:
+            step: Patient
+      - task_key: Encounter
+        notebook_task:
+          notebook_path: ./pipeline.py
+          base_parameters:
+            step: Encounter
+        depends_on:
+        - task_key: Patient
+      - task_key: Observation
+        notebook_task:
+          notebook_path: ./pipeline.py
+          base_parameters:
+            step: Observation
+        depends_on:
+        - task_key: Encounter
+      - task_key: Condition
+        notebook_task:
+          notebook_path: ./pipeline.py
+          base_parameters:
+            step: Condition
+        depends_on:
+        - task_key: Observation
+      - task_key: publish
+        notebook_task:
+          notebook_path: ./pipeline.py
+          base_parameters:
+            step: publish
+        depends_on:
+        - task_key: Condition
+targets:
+  dev:
+    default: true
